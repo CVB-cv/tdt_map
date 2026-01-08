@@ -1,41 +1,31 @@
 'use client'
 
-import React, { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { useEffect, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline } from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { SiteTP } from '@/types/sites';
 
-// Dynamically import to prevent SSR issues
-const MapContainer = dynamic(
-  () => import('react-leaflet').then((mod) => mod.MapContainer),
-  { ssr: false }
-);
-const TileLayer = dynamic(
-  () => import('react-leaflet').then((mod) => mod.TileLayer),
-  { ssr: false }
-);
-const Marker = dynamic(
-  () => import('react-leaflet').then((mod) => mod.Marker),
-  { ssr: false }
-);
-const Polyline = dynamic(
-  () => import('react-leaflet').then((mod) => mod.Polyline),
-  { ssr: false }
-);
 
-const RouteMap: React.FC = () => {
-  const [isClient, setIsClient] = useState(false);
+const greenIcon = new L.Icon({
+  iconUrl: "marker-icon.png",  
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+});
 
-  useEffect(() => {
-    // Ensure leaflet CSS is loaded
-    import('leaflet/dist/leaflet.css');
-    setIsClient(true);
-  }, []);
+const redIcon = new L.Icon({
+  iconUrl: "antena-inativo.png",
+  iconSize: [25, 41], 
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+});
 
-  // Define route points
-  const startPoint: [number, number] = [14.91340784085548, -23.527749284347827];
-  const endPoint: [number, number] = [14.9310639, -23.5210806];
+export default function RouteMap({sites}:{sites:SiteTP[]}) {
+  const AnimatedMarker = ({emissor, site_lct}:{emissor:[number, number], site_lct:[number, number]}) => {
+    const startPoint = emissor 
+    const endPoint = site_lct
 
-  // Animated marker logic
-  const AnimatedMarker = () => {
     const [position, setPosition] = useState<[number, number]>(startPoint);
 
     useEffect(() => {
@@ -76,29 +66,38 @@ const RouteMap: React.FC = () => {
     );
   };
 
-  if (!isClient) return null;
 
-  return (
-    <MapContainer 
-      center={startPoint} 
-      zoom={13} 
-      style={{ height: '500px', width: '100%' }}
-    >
+    return (
+    <MapContainer className="w-full h-[750px] z-0 rounded-lg" center={[16.0, -24.1]} zoom={8}>
+      {/* <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" /> */}
       <TileLayer
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        url="http://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
+        maxZoom={20}
+        subdomains={['mt0', 'mt1', 'mt2', 'mt3']}
       />
-      <Marker position={startPoint} />
-      <Marker position={endPoint} />
-      <Polyline 
-        positions={[startPoint, endPoint]} 
-        color="blue" 
-        weight={3} 
-        opacity={0.5} 
-      />
-      <AnimatedMarker />
-    </MapContainer>
+        { sites.length > 0 ? sites.map((site, i) => {
+          if (site.emissor == "" ) return null;
+          return (
+              <Marker
+                  key={i}
+                  position={[site.lat, site.long]}
+                  // icon={station.values.ative == 1 ? greenIcon : redIcon}
+                  icon={greenIcon}
+              >
+                <Popup>{site.name}</Popup>
+                <Polyline 
+                  positions={[[Number(site.emissor.split(',')[0].trim()), Number(site.emissor.split(',')[1].trim())], [Number(site.lat), Number(site.long)]]} 
+                  color="blue" 
+                  weight={3} 
+                  opacity={0.5} 
+                />
+                <AnimatedMarker 
+                  emissor={[Number(site.emissor.split(',')[0].trim()), Number(site.emissor.split(',')[1].trim())]} 
+                  site_lct={[site.lat, site.long]}
+                />
+              </Marker>
+          );
+        }) : "" }
+     </MapContainer>
   );
-};
-
-export default RouteMap;
+}
